@@ -4,56 +4,183 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Workspace — ieltsai.net</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config={theme:{extend:{colors:{brand:{50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',600:'#4f46e5',700:'#4338ca'}}}}}</script>
-<link rel="stylesheet" href="/css/app.css">
 <style>
-  html,body{height:100%;margin:0}
-  body{display:flex;flex-direction:column}
-  #frameWrap{position:relative;flex:1;min-height:0;background:#fff}
-  #frame{position:absolute;inset:0;width:100%;height:100%;border:0}
-  body.focus #nav,body.focus #bar,body.focus #credit{display:none}
-  #mini{display:none}
-  body.focus #mini{display:flex}
-  .timer-low{color:#dc2626}
+  :root { --bar-h: 40px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+  /* ---------- 40px top bar (normal mode) ---------- */
+  #bar { height: var(--bar-h); display: flex; align-items: center; gap: 10px; padding: 0 10px; background: #fff; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #0f172a; white-space: nowrap; }
+  #bar a { color: inherit; text-decoration: none; }
+  #bar .back { color: #475569; }
+  #bar .back:hover { color: #0f172a; }
+  #title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #credit { color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  #credit b { text-decoration: underline; }
+  #clock { font: 700 15px ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 52px; text-align: center; }
+  #clock.low, #pillClock.low { color: #dc2626; }
+  .btn { height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font: 600 12px inherit; cursor: pointer; display: inline-flex; align-items: center; }
+  .btn:hover { border-color: #4f46e5; }
+  #fsBtn { background: #16a34a; border-color: #16a34a; color: #fff; font-size: 13px; padding: 0 14px; box-shadow: 0 0 0 0 rgba(22,163,74,.5); animation: glow 2.2s infinite; }
+  #fsBtn:hover { background: #15803d; }
+  @keyframes glow { 70% { box-shadow: 0 0 0 8px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+
+  /* ---------- iframe wrapper: never clipped ---------- */
+  #frameWrap { position: relative; width: 100%; height: calc(100vh - var(--bar-h)); background: #fff; }
+  #frame { display: block; width: 100%; height: 100%; border: 0; }
+  #missing { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: #f8fafc; color: #475569; text-align: center; }
+  @supports (height: 100dvh) { #frameWrap { height: calc(100dvh - var(--bar-h)); } body.focus #frameWrap { height: 100dvh; } }
+
+  /* ---------- Focus Mode ---------- */
+  body.focus #bar { display: none; }
+  body.focus #frameWrap { width: 100vw; height: 100vh; }
+  body.focus #frame { width: 100vw; height: 100vh; }
+
+  /* floating pill (bottom-left, only in Focus Mode) */
+  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .22; transition: opacity .2s; }
+  #pill:hover, #pill:focus-within { opacity: 1; }
+  body.focus #pill { display: flex; }
+  #pill a, #pill button { color: #fff; text-decoration: none; background: rgba(255,255,255,.14); border: 0; border-radius: 999px; padding: 4px 10px; font: 600 12px inherit; cursor: pointer; }
+  #pill a:hover, #pill button:hover { background: rgba(255,255,255,.28); }
+  #pill .sep { opacity: .4; }
+  #pillClock { font: 700 12px ui-monospace, Menlo, monospace; }
+
+  @media (max-width: 860px) { #credit, #meta { display: none; } }
+  @media (max-width: 560px) { #openBtn { display: none; } #fsBtn span { display: none; } }
 </style>
 </head>
 <body>
-<div id="nav"></div>
 
-<div id="bar" class="bg-white border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-  <a href="/#library" class="text-sm text-slate-600 hover:text-slate-900">← Library</a>
-  <div class="min-w-0 flex-1">
-    <div id="title" class="font-semibold truncate">Loading test…</div>
-    <div id="meta" class="text-xs text-slate-500"></div>
-  </div>
-  <div class="flex items-center gap-2">
-    <div id="clock" class="font-mono text-2xl font-bold tabular-nums w-[5.5rem] text-center">--:--</div>
-    <button id="startBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg px-4 py-2">Start timer</button>
-    <button id="resetBtn" class="pill !py-2">Reset</button>
-    <button id="focusBtn" class="pill !py-2" title="Triple-press F11 (within 1.5 s) also toggles Focus Mode">⛶ Focus Mode</button>
-    <a id="openBtn" target="_blank" rel="noopener" class="pill !py-2">Open on Engnovate ↗</a>
-  </div>
-</div>
-
-<div id="credit" class="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs px-3 py-1.5">
-  📚 This free test is provided by <a class="underline font-semibold" href="https://engnovate.com" target="_blank" rel="noopener">Engnovate</a> — thank you for sharing quality IELTS practice. All content rights belong to Engnovate and the original publishers.
-  <span class="text-amber-700">If the test doesn't load below, use “Open on Engnovate”. Tip: triple-press <kbd class="px-1 border rounded bg-white">F11</kbd> or click Focus Mode for distraction-free fullscreen.</span>
+<div id="bar">
+  <a class="back" href="/#library">← Library</a>
+  <div id="title">Loading test…</div>
+  <span id="credit">Provided by <a href="https://engnovate.com" target="_blank" rel="noopener"><b>Engnovate</b></a></span>
+  <span id="clock" title="Exam timer">--:--</span>
+  <button id="timerBtn" class="btn" type="button">Start timer</button>
+  <a id="openBtn" class="btn" target="_blank" rel="noopener">Open on Engnovate ↗</a>
+  <button id="fsBtn" class="btn" type="button" title="Alt + F, or press F11 once">⛶ <span>Enter Fullscreen Focus</span></button>
 </div>
 
 <div id="frameWrap">
-  <iframe id="frame" title="IELTS test" referrerpolicy="no-referrer-when-downgrade" allow="autoplay; fullscreen"></iframe>
-  <div id="missing" class="hidden absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-50">
-    <div class="text-center"><p class="mb-3">That test could not be found.</p><a class="text-brand-700 underline" href="/#library">Back to the library</a></div>
-  </div>
+  <iframe id="frame" title="IELTS test" allow="autoplay; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <div id="missing"><div><p>That test could not be found.</p><a href="/#library">Back to the library</a></div></div>
 </div>
 
-<div id="mini" class="fixed top-3 right-3 z-50 items-center gap-2 bg-slate-900/85 text-white rounded-full pl-4 pr-2 py-1.5 shadow-lg backdrop-blur">
-  <span id="miniClock" class="font-mono font-bold tabular-nums">--:--</span>
-  <button id="miniToggle" class="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">Pause</button>
-  <button id="miniExit" class="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">Exit focus</button>
+<div id="pill" role="toolbar" aria-label="Focus mode controls">
+  <span id="pillClock">--:--</span>
+  <span class="sep">|</span>
+  <a href="/#library">← Library</a>
+  <button id="exitBtn" type="button">Exit Focus</button>
+  <span id="pillHint"></span>
 </div>
 
-<script type="module" src="/js/exam.js"></script>
+<script>
+(async () => {
+  const $ = (s) => document.querySelector(s);
+  const MINUTES = { Reading: 60, Listening: 40, Writing: 60 };
+
+  /* ---------------- load test ---------------- */
+  const id = new URLSearchParams(location.search).get('id');
+  let test = null;
+  try { test = (await (await fetch('/api/tests')).json()).tests.find((t) => t.id === id) || null; } catch (e) { /* shown as not found */ }
+  if (test) {
+    document.title = test.title + ' — ieltsai.net';
+    $('#title').textContent = test.title;
+    $('#openBtn').href = test.url;
+    $('#frame').src = test.url;
+  } else {
+    $('#title').textContent = 'Test not found';
+    $('#openBtn').style.display = 'none';
+    $('#missing').style.display = 'flex';
+  }
+
+  /* ---------------- timer ---------------- */
+  const total = (test ? MINUTES[test.skill] : 60) * 60;
+  let remaining = total, running = false, tick = null, endAt = 0;
+  const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  function paintTimer() {
+    for (const el of [$('#clock'), $('#pillClock')]) {
+      el.textContent = fmt(remaining);
+      el.classList.toggle('low', running && remaining <= 300 && remaining > 0);
+    }
+    $('#timerBtn').textContent = running ? 'Pause' : remaining === total ? 'Start timer' : remaining === 0 ? "Time's up" : 'Resume';
+  }
+  function beep() {
+    try {
+      const ctx = new AudioContext();
+      [0, 0.35, 0.7].forEach((t) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
+      });
+    } catch (e) { /* audio blocked */ }
+  }
+  function toggleTimer() {
+    if (remaining === 0) return;
+    if (running) { running = false; clearInterval(tick); }
+    else {
+      running = true; endAt = Date.now() + remaining * 1000;
+      tick = setInterval(() => {
+        remaining = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+        if (remaining === 0) { running = false; clearInterval(tick); beep(); hint("Time's up!", 6000); }
+        paintTimer();
+      }, 250);
+    }
+    paintTimer();
+  }
+  $('#timerBtn').addEventListener('click', toggleTimer);
+  paintTimer();
+
+  /* ---------------- Focus Mode (auto-detects native F11 + Fullscreen API) ---------------- */
+  let manualFocus = false;   // layout-only focus, used when real fullscreen is unavailable/denied
+  const isFullscreen = () => !!document.fullscreenElement || window.innerHeight >= screen.height - 5;
+  function syncFocus() {
+    document.body.classList.toggle('focus', manualFocus || isFullscreen());
+  }
+  window.addEventListener('resize', syncFocus);                 // fires on native F11 / Esc, even after clicking inside the iframe
+  document.addEventListener('fullscreenchange', syncFocus);
+  document.addEventListener('webkitfullscreenchange', syncFocus);
+
+  let hintTimer;
+  function hint(text, ms = 3500) {
+    $('#pillHint').textContent = text;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { $('#pillHint').textContent = ''; }, ms);
+  }
+
+  async function enterFocus() {
+    try { await document.documentElement.requestFullscreen(); }
+    catch (e) { manualFocus = true; }                           // e.g. iOS: still hide the bar and enlarge the test
+    syncFocus();
+  }
+  async function exitFocus() {
+    manualFocus = false;
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) { /* ignore */ } }
+    syncFocus();
+    if (isFullscreen()) hint('Browser fullscreen is on — press F11 to leave it.', 5000);   // native F11 can't be exited from JS
+  }
+  const toggleFocus = () => (document.body.classList.contains('focus') ? exitFocus() : enterFocus());
+
+  $('#fsBtn').addEventListener('click', enterFocus);
+  $('#exitBtn').addEventListener('click', exitFocus);
+
+  /* ---------------- shortcuts (work while the outer page has focus) ---------------- */
+  let f11 = [];
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); return; }
+    if (e.key === 'F11' && !e.repeat) {
+      // Not prevented: the browser's own fullscreen is detected by syncFocus().
+      const now = Date.now();
+      f11 = f11.filter((t) => now - t <= 1500).concat(now);
+      if (f11.length >= 3) {
+        f11 = [];
+        setTimeout(() => { syncFocus(); if (!document.body.classList.contains('focus')) { manualFocus = true; syncFocus(); } }, 300);
+      }
+    }
+  });
+
+  syncFocus();   // already fullscreen when the page loads
+})();
+</script>
 </body>
 </html>
