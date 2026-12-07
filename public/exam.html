@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Workspace — ieltsai.net</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brand:{50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',600:'#4f46e5',700:'#4338ca'}}}}}</script>
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column}
+  #frameWrap{position:relative;flex:1;min-height:0;background:#fff}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0}
+  body.focus #nav,body.focus #bar,body.focus #credit{display:none}
+  #mini{display:none}
+  body.focus #mini{display:flex}
+  .timer-low{color:#dc2626}
+</style>
+</head>
+<body>
+<div id="nav"></div>
+
+<div id="bar" class="bg-white border-b border-slate-200 px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+  <a href="/#library" class="text-sm text-slate-600 hover:text-slate-900">← Library</a>
+  <div class="min-w-0 flex-1">
+    <div id="title" class="font-semibold truncate">Loading test…</div>
+    <div id="meta" class="text-xs text-slate-500"></div>
+  </div>
+  <div class="flex items-center gap-2">
+    <div id="clock" class="font-mono text-2xl font-bold tabular-nums w-[5.5rem] text-center">--:--</div>
+    <button id="startBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg px-4 py-2">Start timer</button>
+    <button id="resetBtn" class="pill !py-2">Reset</button>
+    <button id="focusBtn" class="pill !py-2" title="Triple-press F11 (within 1.5 s) also toggles Focus Mode">⛶ Focus Mode</button>
+    <a id="openBtn" target="_blank" rel="noopener" class="pill !py-2">Open on Engnovate ↗</a>
+  </div>
+</div>
+
+<div id="credit" class="bg-amber-50 border-b border-amber-200 text-amber-900 text-xs px-3 py-1.5">
+  📚 This free test is provided by <a class="underline font-semibold" href="https://engnovate.com" target="_blank" rel="noopener">Engnovate</a> — thank you for sharing quality IELTS practice. All content rights belong to Engnovate and the original publishers.
+  <span class="text-amber-700">If the test doesn't load below, use “Open on Engnovate”. Tip: triple-press <kbd class="px-1 border rounded bg-white">F11</kbd> or click Focus Mode for distraction-free fullscreen.</span>
+</div>
+
+<div id="frameWrap">
+  <iframe id="frame" title="IELTS test" referrerpolicy="no-referrer-when-downgrade" allow="autoplay; fullscreen"></iframe>
+  <div id="missing" class="hidden absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-50">
+    <div class="text-center"><p class="mb-3">That test could not be found.</p><a class="text-brand-700 underline" href="/#library">Back to the library</a></div>
+  </div>
+</div>
+
+<div id="mini" class="fixed top-3 right-3 z-50 items-center gap-2 bg-slate-900/85 text-white rounded-full pl-4 pr-2 py-1.5 shadow-lg backdrop-blur">
+  <span id="miniClock" class="font-mono font-bold tabular-nums">--:--</span>
+  <button id="miniToggle" class="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">Pause</button>
+  <button id="miniExit" class="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">Exit focus</button>
+</div>
+
+<script type="module" src="/js/exam.js"></script>
+</body>
+</html>

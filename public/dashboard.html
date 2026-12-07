@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — ieltsai.net</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brand:{50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',600:'#4f46e5',700:'#4338ca'}}}}}</script>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="max-w-5xl mx-auto px-4 py-8 space-y-6">
+  <div><h1 class="text-2xl md:text-3xl font-extrabold">Your dashboard</h1>
+    <p id="hello" class="text-slate-500 text-sm mt-1"></p></div>
+
+  <div id="payBanner" class="hidden rounded-xl px-4 py-3 text-sm"></div>
+
+  <section id="loggedOut" class="hidden bg-white border border-slate-200 rounded-2xl p-8 text-center">
+    <p class="mb-4">Please log in to see your plan and speaking scores.</p>
+    <button id="goLogin" class="bg-brand-600 text-white font-semibold rounded-lg px-5 py-2.5">Log in</button>
+  </section>
+
+  <div id="content" class="hidden space-y-6">
+    <section id="planCard" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm"></section>
+
+    <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+      <div class="flex items-center justify-between mb-3"><h2 class="font-bold text-lg">Past speaking scores</h2>
+        <a href="/speaking" class="pill">New speaking test</a></div>
+      <div id="results" class="overflow-x-auto"></div>
+    </section>
+
+    <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+      <h2 class="font-bold text-lg mb-3">Payment history</h2>
+      <div id="payments" class="overflow-x-auto"></div>
+    </section>
+  </div>
+</main>
+<div id="footer"></div>
+<script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

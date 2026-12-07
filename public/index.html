@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ieltsai.net — Free IELTS Practice Tests + AI Speaking Examiner</title>
+<meta name="description" content="Free IELTS Reading, Listening and Writing practice tests, plus a real-time AI Speaking Examiner with an instant band score. Built for students in Bangladesh.">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brand:{50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',600:'#4f46e5',700:'#4338ca'}}}}}</script>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div id="nav"></div>
+
+<section class="bg-gradient-to-br from-brand-700 to-indigo-900 text-white">
+  <div class="max-w-6xl mx-auto px-4 py-14 md:py-20 grid md:grid-cols-2 gap-10 items-center">
+    <div>
+      <p class="inline-block text-xs font-semibold tracking-wide bg-white/15 rounded-full px-3 py-1 mb-4">🇧🇩 Made for IELTS students in Bangladesh</p>
+      <h1 class="text-3xl md:text-5xl font-extrabold leading-tight">Practise IELTS free. Speak to an AI examiner for ৳499.</h1>
+      <p class="mt-4 text-indigo-100 text-lg">Over <span id="heroCount" class="font-bold text-white">1,000</span> free Reading, Listening &amp; Writing tests with a distraction-free exam mode — and a hands-free AI Speaking Examiner that gives you a Band 0–9 scorecard.</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="#library" class="bg-white text-brand-700 font-semibold rounded-lg px-5 py-3 hover:bg-indigo-50">Browse free tests</a>
+        <a href="/speaking" class="bg-brand-600 border border-white/30 font-semibold rounded-lg px-5 py-3 hover:bg-brand-700">Try AI Speaking</a>
+      </div>
+    </div>
+    <div class="bg-white/10 border border-white/20 rounded-2xl p-6 space-y-4">
+      <div class="flex gap-3"><span class="text-2xl">📖</span><div><div class="font-semibold">Reading · Listening · Writing</div><div class="text-sm text-indigo-100">Cambridge IELTS 1–21, practice sets and mock tests. Timer + Focus Mode included.</div></div></div>
+      <div class="flex gap-3"><span class="text-2xl">🎙️</span><div><div class="font-semibold">Real-time AI Speaking Examiner</div><div class="text-sm text-indigo-100">Parts 1, 2 &amp; 3. Just talk — it listens, replies in a British voice and scores you.</div></div></div>
+      <div class="flex gap-3"><span class="text-2xl">📱</span><div><div class="font-semibold">bKash · Nagad · Rocket · Cards</div><div class="text-sm text-indigo-100">One-time payment. No auto-debit, no surprises.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<main class="max-w-6xl mx-auto px-4">
+  <section id="library" class="pt-12 scroll-mt-16">
+    <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
+      <div><h2 class="text-2xl font-bold">Free Test Library</h2>
+        <p class="text-slate-500 text-sm">Search by book number, title or skill — e.g. “cambridge 15 listening” or “vol 6”.</p></div>
+      <div id="resultCount" class="text-sm text-slate-500"></div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-sm">
+      <input id="q" type="search" class="inp" placeholder="🔎  Search tests…" autocomplete="off">
+      <div class="flex flex-wrap gap-2 items-center" id="skillPills"></div>
+      <div class="flex flex-wrap gap-2 items-center" id="modulePills"></div>
+      <div class="flex flex-wrap gap-3 items-center">
+        <label class="text-sm text-slate-600" for="series">Book / Series</label>
+        <select id="series" class="inp !w-auto min-w-[14rem]"></select>
+        <button id="reset" class="text-sm text-brand-700 font-medium hover:underline">Reset filters</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5"></div>
+    <div id="empty" class="hidden text-center text-slate-500 py-12"></div>
+    <div class="text-center mt-5"><button id="more" class="hidden pill !px-6 !py-2.5">Show more</button></div>
+    <p class="text-xs text-slate-500 mt-6 text-center">Free test content is provided by <a class="underline" href="https://engnovate.com" target="_blank" rel="noopener">Engnovate</a> — all rights remain with Engnovate and the original publishers.</p>
+  </section>
+
+  <section id="pricing" class="pt-16 scroll-mt-16">
+    <div class="text-center mb-6"><h2 class="text-2xl font-bold">Simple pricing</h2>
+      <p class="text-slate-500 text-sm">Everything on this site is free — except the AI Speaking Examiner.</p></div>
+    <div class="grid md:grid-cols-2 gap-5 max-w-3xl mx-auto">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6">
+        <div class="text-sm font-semibold text-slate-500">Free</div>
+        <div class="text-4xl font-extrabold mt-1">৳0</div>
+        <ul class="mt-4 space-y-2 text-sm text-slate-700">
+          <li>✅ 1,000+ Reading, Listening &amp; Writing tests</li><li>✅ Exam timer &amp; Focus Mode</li><li>✅ 1 free 60-second AI speaking demo</li>
+        </ul>
+        <a href="#library" class="mt-6 block text-center pill !justify-center w-full !py-2.5">Start practising</a>
+      </div>
+      <div class="bg-white border-2 border-brand-600 rounded-2xl p-6 shadow-lg relative">
+        <span class="absolute -top-3 right-5 bg-brand-600 text-white text-xs font-semibold rounded-full px-3 py-1">Most popular</span>
+        <div class="text-sm font-semibold text-brand-700">Unlimited AI Speaking Practice</div>
+        <div class="text-4xl font-extrabold mt-1">৳499 <span class="text-base font-medium text-slate-500">/ 30 days</span></div>
+        <ul class="mt-4 space-y-2 text-sm text-slate-700">
+          <li>✅ Unlimited full Part 1–2–3 speaking tests</li><li>✅ Hands-free voice detection, British examiner voice</li>
+          <li>✅ Band 0–9 scorecard + personal tips after every test</li><li>✅ One-time payment · bKash, Nagad, Rocket, Visa/Mastercard</li>
+          <li>✅ No auto-debit — expires after 30 days, renew in one click</li>
+        </ul>
+        <button id="buyBtn" class="mt-6 w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg py-3">Get 30 days — ৳499</button>
+        <p class="text-xs text-slate-500 mt-2 text-center">One account = one student. Simultaneous use on multiple devices is blocked.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="footer"></div>
+
+<script type="module">
+import { initPage, startCheckout, $, esc } from '/js/common.js';
+import { initLibrary } from '/js/library.js';
+await initPage('library');
+$('#buyBtn').addEventListener('click', (e) => startCheckout(e.currentTarget));
+initLibrary();
+</script>
+</body>
+</html>
