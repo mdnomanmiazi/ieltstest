@@ -48,7 +48,7 @@ export async function initLibrary() {
       (f.series === 'All' || t.series === f.series) && words.every((w) => t.hay.includes(w)));
     $('#resultCount').textContent = `${list.length.toLocaleString()} test${list.length === 1 ? '' : 's'}`;
     $('#grid').innerHTML = list.slice(0, f.shown).map((t) => `
-      <a href="/exam?id=${encodeURIComponent(t.id)}" class="group bg-white border border-slate-200 rounded-xl p-4 hover:border-brand-600 hover:shadow-md transition flex flex-col gap-2">
+      <a href="/exam?id=${encodeURIComponent(t.id)}&focus=1" class="group bg-white border border-slate-200 rounded-xl p-4 hover:border-brand-600 hover:shadow-md transition flex flex-col gap-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold border rounded-full px-2 py-0.5 ${SKILL_STYLE[t.skill]}">${SKILL_ICON[t.skill]} ${t.skill}</span>
           <span class="text-xs text-slate-500">${esc(t.module)}</span>
@@ -66,5 +66,11 @@ export async function initLibrary() {
     $('#more').classList.toggle('hidden', list.length <= f.shown);
     $('#more').textContent = `Show more (${list.length - f.shown} remaining)`;
   }
+  $('#grid').addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (a && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+      try { sessionStorage.setItem('ieltsAutoFocus', 'true'); } catch (err) { /* storage blocked */ }
+    }
+  });
   draw();
 }
