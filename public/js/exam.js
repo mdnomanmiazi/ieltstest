@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Workspace — ieltsai.net</title>
 <style>
-  :root { --bar-h: 40px; }
+  :root { --bar-h: 40px; --eng-crop: 92px; }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 
@@ -26,17 +26,24 @@
   @keyframes glow { 70% { box-shadow: 0 0 0 8px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
 
   /* ---------- iframe wrapper: never clipped ---------- */
-  #frameWrap { position: relative; width: 100%; height: calc(100vh - var(--bar-h)); background: #fff; }
+  #frameWrap { position: relative; width: 100%; height: calc(100vh - var(--bar-h)); overflow: hidden; background: #fff; }
   #frame { display: block; width: 100%; height: 100%; border: 0; }
   #missing { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: #f8fafc; color: #475569; text-align: center; }
-  @supports (height: 100dvh) { #frameWrap { height: calc(100dvh - var(--bar-h)); } body.focus #frameWrap { height: 100dvh; } }
 
   /* ---------- Focus Mode ---------- */
   body.focus #bar { display: none; }
   body.focus #frameWrap { width: 100vw; height: 100vh; }
   body.focus #frame { width: 100vw; height: 100vh; }
+  body.focus.crop-eng #frame { margin-top: calc(-1 * var(--eng-crop)); height: calc(100vh + var(--eng-crop)); }
 
-  /* floating pill (stays visible until browser fullscreen is triggered, then fades out) */
+  @supports (height: 100dvh) {
+    #frameWrap { height: calc(100dvh - var(--bar-h)); }
+    body.focus #frameWrap { height: 100dvh; }
+    body.focus #frame { height: 100dvh; }
+    body.focus.crop-eng #frame { height: calc(100dvh + var(--eng-crop)); }
+  }
+
+  /* floating pill (stays visible until browser fullscreen is active, then fades out) */
   #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .92; transition: opacity .2s; }
   body.focus.is-fullscreen #pill { opacity: .25; }
   #pill:hover, #pill:focus-within { opacity: 1 !important; }
@@ -52,7 +59,7 @@
   @media (max-width: 560px) { #openBtn { display: none; } #fsBtn span { display: none; } }
 </style>
 </head>
-<body>
+<body class="crop-eng">
 
 <div id="bar">
   <a class="back" href="/#library">← Library</a>
@@ -74,6 +81,7 @@
   <span class="sep">|</span>
   <a href="/#library">← Library</a>
   <button id="pillFsBtn" type="button" title="Trigger browser fullscreen">⛶ Fullscreen</button>
+  <button id="cropBtn" type="button" title="Toggle Engnovate top banner crop">Banner: Hidden</button>
   <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
   <span id="pillHint"></span>
 </div>
@@ -85,10 +93,10 @@
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
 
-  /* ---------------- Focus Mode (auto-entry + Fullscreen trigger + F11 detection) ---------------- */
+  /* ---------------- Focus Mode (immediate auto-entry + Fullscreen trigger) ---------------- */
   const FOCUS_PARAM = 'focus', STORE_KEY = 'ieltsAutoFocus';
-  let manualFocus = false;   // layout-only focus: auto-entry, or fullscreen unavailable/denied
-  let ownFullscreen = false; // we called requestFullscreen()
+  let manualFocus = false;
+  let ownFullscreen = false;
   const inRealFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   const isFullscreen = () => inRealFullscreen() || window.innerHeight >= screen.height - 5;
   const isFocus = () => document.body.classList.contains('focus');
@@ -120,7 +128,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  /** userGesture=true only from a real click/keypress: browsers reject requestFullscreen() otherwise. */
   async function enterFocus(userGesture) {
     manualFocus = true;
     syncFocus();
@@ -155,7 +162,7 @@
   }
   const toggleFocus = () => (isFocus() ? exitFocus() : enterFocus(true));
 
-  // Auto-entry immediately on load (unless ?focus=0) so #bar never flashes before fetch finishes
+  // Auto-entry immediately on load so #bar never flashes while fetching /api/tests
   let autoFocus = false;
   try { autoFocus = params.get(FOCUS_PARAM) === '1'; } catch (e) { /* ignore */ }
   try {
@@ -181,6 +188,25 @@
   $('#fsBtn').addEventListener('click', toggleFocus);
   $('#pillFsBtn').addEventListener('click', () => enterFocus(true));
   $('#exitBtn').addEventListener('click', exitFocus);
+
+  $('#cropBtn').addEventListener('click', () => {
+    const cropped = document.body.classList.toggle('crop-eng');
+    $('#cropBtn').textContent = cropped ? 'Banner: Hidden' : 'Banner: Shown';
+  });
+
+  // Auto-click Engnovate's Focus button if ever served same-origin (e.g., via reverse proxy)
+  $('#frame').addEventListener('load', () => {
+    try {
+      const doc = $('#frame').contentDocument || $('#frame').contentWindow.document;
+      const engBtn = doc.getElementById('ielts-reading-focus-mode-button');
+      if (engBtn && !doc.querySelector('.ielts-reading-focus-mode')) {
+        engBtn.click();
+        document.body.classList.remove('crop-eng');
+        $('#cropBtn').textContent = 'Banner: Shown';
+      }
+    } catch (e) { /* cross-origin iframe: CSS crop handles hiding the top banner */ }
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && manualFocus && !inRealFullscreen()) exitFocus();
   });
