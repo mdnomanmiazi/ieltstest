@@ -8,6 +8,7 @@
     "https://ieltsai.net/*",
     "https://www.ieltsai.net/*",
     "http://localhost/*"
+    "https://1nk2itijsy8cuckbngasalar.station.com.bd/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
