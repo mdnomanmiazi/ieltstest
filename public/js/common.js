@@ -42,9 +42,11 @@ export const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'nu
 export const fmtDateTime = (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export let currentUser = null;
+let navActive = '';
 
 /** Loads session, renders nav + footer. Returns the user or null. */
 export async function initPage(active = '', { nav = true } = {}) {
+  navActive = active;
   try { currentUser = (await api('/api/me')).user; } catch { currentUser = null; }
   if (!currentUser) store.del('ia_token');
   if (nav) renderNav(active);
@@ -102,8 +104,15 @@ function renderFooter() {
   </footer>`;
 }
 
-/** Auth modal. onSuccess(user) runs after login/registration; default reloads the page. */
-export function openAuth(mode = 'login', onSuccess) {
+/** Re-reads the session (after an in-page login) and redraws the nav without reloading. */
+export async function refreshSession() {
+  try { currentUser = (await api('/api/me')).user; } catch { currentUser = null; }
+  if ($('#nav')) renderNav(navActive);
+  return currentUser;
+}
+
+/** Auth modal. onSuccess(user) runs after login/registration (default: reload); onCancel runs if it is closed. */
+export function openAuth(mode = 'login', onSuccess, onCancel) {
   $('#authModal')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'authModal';
@@ -125,7 +134,7 @@ export function openAuth(mode = 'login', onSuccess) {
       <p class="text-sm text-slate-500 mt-4 text-center">${reg ? 'Already have an account?' : 'New here?'}
         <button id="aSwitch" class="text-brand-700 font-semibold">${reg ? 'Log in' : 'Create an account'}</button></p>
     </div>`;
-    wrap.querySelector('#authClose').onclick = () => wrap.remove();
+    wrap.querySelector('#authClose').onclick = () => { wrap.remove(); onCancel?.(); };
     wrap.querySelector('#aSwitch').onclick = () => render(reg ? 'login' : 'register');
     const go = async () => {
       const err = wrap.querySelector('#authErr'); err.classList.add('hidden');

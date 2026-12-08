@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Workspace — ieltsai.net</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{brand:{50:'#eef2ff',100:'#e0e7ff',400:'#818cf8',600:'#4f46e5',700:'#4338ca'}}}}}</script>
+<link rel="stylesheet" href="/css/app.css">
 <style>
   :root { --bar-h: 40px; }
   *, *::before, *::after { box-sizing: border-box; }
@@ -45,7 +48,12 @@
   #pill .sep { opacity: .4; }
   #pillClock { font: 700 12px ui-monospace, Menlo, monospace; }
 
+  #doneBtn.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+  #noteDot { display: none; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; margin-left: 6px; }
+  #noteDot.on { display: inline-block; }
+  #pill .on { background: #16a34a; }
   @media (max-width: 860px) { #credit, #meta { display: none; } }
+  @media (max-width: 760px) { #notesBtn .lbl, #doneBtn .lbl { display: none; } }
   @media (max-width: 560px) { #openBtn { display: none; } #fsBtn span { display: none; } }
 </style>
 </head>
@@ -57,6 +65,8 @@
   <span id="credit">Provided by <a href="https://engnovate.com" target="_blank" rel="noopener"><b>Engnovate</b></a></span>
   <span id="clock" title="Exam timer">--:--</span>
   <button id="timerBtn" class="btn" type="button">Start timer</button>
+  <button id="notesBtn" class="btn" type="button" title="Your notes for this test">📝 <span class="lbl">&nbsp;Notes</span><span id="noteDot"></span></button>
+  <button id="doneBtn" class="btn" type="button" aria-pressed="false" title="Mark this test as completed">✓ <span class="lbl">&nbsp;Mark complete</span></button>
   <a id="openBtn" class="btn" target="_blank" rel="noopener">Open on Engnovate ↗</a>
   <button id="fsBtn" class="btn" type="button" title="Alt + F, or press F11 once">⛶ <span>Enter Fullscreen Focus</span></button>
 </div>
@@ -70,28 +80,67 @@
   <span id="pillClock">--:--</span>
   <span class="sep">|</span>
   <a href="/#library">← Library</a>
-  <button id="exitBtn" type="button">Exit Focus</button>
+  <button id="pillNotes" type="button" title="Notes">📝</button>
+  <button id="pillDone" type="button" aria-pressed="false" title="Mark complete">✓</button>
+  <button id="pillFsBtn" type="button" title="Browser fullscreen (needs a click)">⛶ Fullscreen</button>
+  <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
   <span id="pillHint"></span>
 </div>
 
-<script>
+<script type="module">
+import { initPage, api } from '/js/common.js';
+import { requireLogin, requireExtension } from '/js/gates.js';
+import { loadProgress, isComplete, hasNote, toggleComplete, openNotesModal, onProgress } from '/js/progress.js';
+
 (async () => {
   const $ = (s) => document.querySelector(s);
   const MINUTES = { Reading: 60, Listening: 40, Writing: 60 };
 
-  /* ---------------- load test ---------------- */
+  /* ---------------- gates: login -> extension -> test ---------------- */
   const id = new URLSearchParams(location.search).get('id');
+  await initPage('library', { nav: false });
   let test = null;
-  try { test = (await (await fetch('/api/tests')).json()).tests.find((t) => t.id === id) || null; } catch (e) { /* shown as not found */ }
+
+  function showMissing(msg) {
+    $('#title').textContent = msg || 'Test not found';
+    $('#openBtn').style.display = 'none';
+    $('#notesBtn').style.display = 'none'; $('#doneBtn').style.display = 'none';
+    $('#missing').style.display = 'flex';
+  }
+
+  if (!id) showMissing();
+  else {
+    await requireLogin({ dismissible: false, title: 'Log in to take this test', text: 'Free practice tests need a free account so we can save your progress and notes.' });
+    await requireExtension({ dismissible: false });          // blocks here until the extension answers the handshake
+    try { test = (await api('/api/tests/' + encodeURIComponent(id))).test; }
+    catch (e) { showMissing(e.status === 404 ? 'Test not found' : e.message); }
+  }
   if (test) {
     document.title = test.title + ' — ieltsai.net';
     $('#title').textContent = test.title;
     $('#openBtn').href = test.url;
-    $('#frame').src = test.url;
+    $('#frame').src = test.url;                               // the test only loads after both gates pass
+  }
+
+  /* ---------------- completion + notes ---------------- */
+  function paintProgress() {
+    if (!test) return;
+    const done = isComplete(test.id), noted = hasNote(test.id);
+    $('#doneBtn').classList.toggle('on', done);
+    $('#doneBtn').setAttribute('aria-pressed', done);
+    $('#doneBtn').querySelector('.lbl').innerHTML = done ? '&nbsp;Completed' : '&nbsp;Mark complete';
+    $('#pillDone').classList.toggle('on', done);
+    $('#pillDone').setAttribute('aria-pressed', done);
+    $('#noteDot').classList.toggle('on', noted);
+  }
+  if (test) {
+    onProgress(paintProgress);
+    for (const sel of ['#doneBtn', '#pillDone']) $(sel).addEventListener('click', () => toggleComplete(test.id));
+    for (const sel of ['#notesBtn', '#pillNotes']) $(sel).addEventListener('click', () => openNotesModal(test));
+    try { await loadProgress(); } catch (e) { /* progress is optional for viewing */ }
+    paintProgress();
   } else {
-    $('#title').textContent = 'Test not found';
-    $('#openBtn').style.display = 'none';
-    $('#missing').style.display = 'flex';
+    $('#pillNotes').style.display = 'none'; $('#pillDone').style.display = 'none';
   }
 
   /* ---------------- timer ---------------- */
@@ -131,14 +180,27 @@
   $('#timerBtn').addEventListener('click', toggleTimer);
   paintTimer();
 
-  /* ---------------- Focus Mode (auto-detects native F11 + Fullscreen API) ---------------- */
-  let manualFocus = false;   // layout-only focus, used when real fullscreen is unavailable/denied
-  const isFullscreen = () => !!document.fullscreenElement || window.innerHeight >= screen.height - 5;
+  /* ---------------- Focus Mode (auto-entry + native F11/fullscreen detection) ---------------- */
+  const FOCUS_PARAM = 'focus', STORE_KEY = 'ieltsAutoFocus';
+  let manualFocus = false;   // layout-only focus: auto-entry, or fullscreen unavailable/denied
+  let ownFullscreen = false; // we called requestFullscreen()
+  const inRealFullscreen = () => !!document.fullscreenElement;
+  const isFullscreen = () => inRealFullscreen() || window.innerHeight >= screen.height - 5;
+  const isFocus = () => document.body.classList.contains('focus');
+
   function syncFocus() {
-    document.body.classList.toggle('focus', manualFocus || isFullscreen());
+    const on = manualFocus || isFullscreen();
+    document.body.classList.toggle('focus', on);
+    $('#exitBtn').textContent = 'Exit Focus';
+    $('#exitBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('#pillFsBtn').style.display = inRealFullscreen() ? 'none' : '';
+    $('#fsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
   }
-  window.addEventListener('resize', syncFocus);                 // fires on native F11 / Esc, even after clicking inside the iframe
-  document.addEventListener('fullscreenchange', syncFocus);
+  window.addEventListener('resize', syncFocus);                 // native F11 / Esc, even after clicking inside the iframe
+  document.addEventListener('fullscreenchange', () => {
+    if (!inRealFullscreen() && ownFullscreen) { ownFullscreen = false; manualFocus = false; removeFocusParam(); }
+    syncFocus();
+  });
   document.addEventListener('webkitfullscreenchange', syncFocus);
 
   let hintTimer;
@@ -147,22 +209,45 @@
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => { $('#pillHint').textContent = ''; }, ms);
   }
+  function removeFocusParam() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has(FOCUS_PARAM)) return;
+      u.searchParams.delete(FOCUS_PARAM);
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* ignore */ }
+  }
 
-  async function enterFocus() {
-    try { await document.documentElement.requestFullscreen(); }
-    catch (e) { manualFocus = true; }                           // e.g. iOS: still hide the bar and enlarge the test
+  /** userGesture=true only from a real click/keypress: browsers reject requestFullscreen() otherwise. */
+  async function enterFocus(userGesture) {
+    manualFocus = true;                       // layout switches immediately, fullscreen is a bonus
+    syncFocus();
+    if (!userGesture) return;
+    try { await document.documentElement.requestFullscreen(); ownFullscreen = true; }
+    catch (e) { /* denied/unsupported: layout-only focus stays */ }
     syncFocus();
   }
   async function exitFocus() {
-    manualFocus = false;
+    manualFocus = false; ownFullscreen = false;
     if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) { /* ignore */ } }
+    removeFocusParam();
     syncFocus();
     if (isFullscreen()) hint('Browser fullscreen is on — press F11 to leave it.', 5000);   // native F11 can't be exited from JS
   }
-  const toggleFocus = () => (document.body.classList.contains('focus') ? exitFocus() : enterFocus());
+  const toggleFocus = () => (isFocus() ? exitFocus() : enterFocus(true));
 
-  $('#fsBtn').addEventListener('click', enterFocus);
+  $('#fsBtn').addEventListener('click', () => enterFocus(true));
+  $('#pillFsBtn').addEventListener('click', () => enterFocus(true));
   $('#exitBtn').addEventListener('click', exitFocus);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && manualFocus && !inRealFullscreen()) exitFocus();   // fullscreen Esc is handled by the browser
+  });
+
+  // Auto-entry: ?focus=1 or the sessionStorage flag set by a library click (flag is read once, then cleared)
+  let autoFocus = false;
+  try { autoFocus = new URLSearchParams(location.search).get(FOCUS_PARAM) === '1'; } catch (e) { /* ignore */ }
+  try { autoFocus = (sessionStorage.getItem(STORE_KEY) === 'true') || autoFocus; sessionStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+  if (autoFocus && test) enterFocus(false);   // no user gesture on load: layout only, no fullscreen call
 
   /* ---------------- shortcuts (work while the outer page has focus) ---------------- */
   let f11 = [];
@@ -174,7 +259,7 @@
       f11 = f11.filter((t) => now - t <= 1500).concat(now);
       if (f11.length >= 3) {
         f11 = [];
-        setTimeout(() => { syncFocus(); if (!document.body.classList.contains('focus')) { manualFocus = true; syncFocus(); } }, 300);
+        setTimeout(() => { syncFocus(); if (!isFocus()) enterFocus(false); }, 300);
       }
     }
   });

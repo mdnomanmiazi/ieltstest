@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS speaking_results (
   created_at    TIMESTAMP NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS speaking_results_user_idx ON speaking_results(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_test_progress (
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  test_id          VARCHAR(200) NOT NULL,
+  completed        BOOLEAN NOT NULL DEFAULT FALSE,
+  completed_at     TIMESTAMP,
+  note             TEXT NOT NULL DEFAULT '',
+  note_updated_at  TIMESTAMP,
+  PRIMARY KEY (user_id, test_id)
+);
 `;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -83,4 +83,11 @@ node --env-file=.env server.js
 - Band scores are practice estimates, not official IELTS results.
 - No `package-lock.json` is included (generated offline). Run `npm install` once and commit the lock file, then switch the Dockerfile to `npm ci`.
 - Browsers: Chrome/Edge/Firefox use `audio/webm`; Safari records `audio/mp4` (also accepted).
-"# ieltstest" 
+
+## 7. Login, Chrome extension gate, notes & completion
+- **Login required:** the library blocks launching a test for logged-out users (login/signup modal) and `/exam` shows a blocking login screen. The test's source URL is only returned by `GET /api/tests/:id` (authenticated); the public `GET /api/tests` catalog omits it.
+- **Extension required:** `extension/` is the Chrome extension (`manifest.json`, `content.js`, `background.js`). On ieltsai.net its content script sets `<html data-ieltsai-extension>` and answers a `postMessage` ping; the site (`public/js/gates.js`) pings live before opening any test and shows "Chrome Extension Required to Start Test" otherwise. `background.js` injects the script into already-open ieltsai.net tabs on install, so **Check Again** works without a reload.
+- **Domains:** the extension is scoped to `ieltsai.net`, `www.ieltsai.net` and `http://localhost/*`. If your domain changes, edit `matches`/`host_permissions` in `extension/manifest.json` and the `SITE_HOSTS` list in `extension/content.js`.
+- **Rebuilding the download:** after editing `extension/`, regenerate `public/downloads/ieltsai-extension.zip` (the zip must contain a top-level `ieltsai-extension/` folder with the three files).
+- **Progress API (table `user_test_progress`):** `GET /api/user/progress`, `POST /api/user/progress/complete {testId, completed}`, `GET /api/user/progress/note/:testId`, `POST /api/user/progress/note {testId, note}` (max 4,000 characters; an empty note deletes it).
+- The extension gate is a *soft* gate (client-side): a technical user can fake the handshake. Login is enforced server-side.

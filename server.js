@@ -169,13 +169,73 @@ app.get('/api/dashboard', requireAuth, wrap(async (req, res) => {
 }));
 
 // ---------------------------------------------------------------- tests catalog
-let catalogCache = null;
+// The public catalog omits each test's source URL; the URL is only released to logged-in users
+// through GET /api/tests/:id, so a test cannot be launched anonymously from the site.
+const CATALOG = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'tests.json'), 'utf8'));
+const TEST_BY_ID = new Map(CATALOG.tests.map((t) => [t.id, t]));
+const PUBLIC_CATALOG_JSON = JSON.stringify({ meta: CATALOG.meta, tests: CATALOG.tests.map(({ url, ...t }) => t) });
+
 app.get('/api/tests', (req, res) => {
-  try {
-    catalogCache ??= fs.readFileSync(path.join(__dirname, 'data', 'tests.json'), 'utf8');
-    res.set('Cache-Control', 'public, max-age=3600').type('application/json').send(catalogCache);
-  } catch { fail(res, 500, 'Test catalog unavailable.'); }
+  res.set('Cache-Control', 'public, max-age=3600').type('application/json').send(PUBLIC_CATALOG_JSON);
 });
+
+app.get('/api/tests/:id', requireAuth, (req, res) => {
+  const test = TEST_BY_ID.get(req.params.id);
+  if (!test) return fail(res, 404, 'Test not found.');
+  res.set('Cache-Control', 'no-store').json({ test });
+});
+
+// ---------------------------------------------------------------- per-user progress (completion + notes)
+const progressLimiter = rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: 'Slow down a little.' } });
+const NOTE_MAX = 4000;
+const knownTest = (id) => typeof id === 'string' && TEST_BY_ID.has(id);
+
+/** All completed test ids + a short preview of every note (full text via GET .../note/:testId). */
+app.get('/api/user/progress', requireAuth, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT test_id, completed, completed_at, LEFT(note, 140) AS preview, note_updated_at, (note <> '') AS has_note
+     FROM user_test_progress WHERE user_id = $1`, [req.user.id]);
+  const completed = [], notes = {};
+  for (const r of rows) {
+    if (r.completed) completed.push(r.test_id);
+    if (r.has_note) notes[r.test_id] = { preview: r.preview, updatedAt: r.note_updated_at };
+  }
+  res.set('Cache-Control', 'no-store').json({ completed, notes });
+}));
+
+app.post('/api/user/progress/complete', requireAuth, progressLimiter, wrap(async (req, res) => {
+  const { testId } = req.body;
+  if (!knownTest(testId)) return fail(res, 404, 'Unknown test.');
+  if (typeof req.body.completed !== 'boolean') return fail(res, 400, '"completed" must be true or false.');
+  const done = req.body.completed;
+  await pool.query(
+    `INSERT INTO user_test_progress (user_id, test_id, completed, completed_at)
+     VALUES ($1, $2, $3::boolean, CASE WHEN $3::boolean THEN NOW() END)
+     ON CONFLICT (user_id, test_id) DO UPDATE
+       SET completed = $3::boolean, completed_at = CASE WHEN $3::boolean THEN NOW() ELSE NULL END`,
+    [req.user.id, testId, done]);
+  await pool.query(`DELETE FROM user_test_progress WHERE user_id = $1 AND test_id = $2 AND NOT completed AND note = ''`, [req.user.id, testId]);
+  res.json({ testId, completed: done });
+}));
+
+app.get('/api/user/progress/note/:testId', requireAuth, wrap(async (req, res) => {
+  if (!knownTest(req.params.testId)) return fail(res, 404, 'Unknown test.');
+  const { rows } = await pool.query('SELECT note, note_updated_at FROM user_test_progress WHERE user_id = $1 AND test_id = $2', [req.user.id, req.params.testId]);
+  res.set('Cache-Control', 'no-store').json({ testId: req.params.testId, note: rows[0]?.note || '', updatedAt: rows[0]?.note_updated_at || null });
+}));
+
+app.post('/api/user/progress/note', requireAuth, progressLimiter, wrap(async (req, res) => {
+  const { testId } = req.body;
+  if (!knownTest(testId)) return fail(res, 404, 'Unknown test.');
+  const note = String(req.body.note ?? '').replace(/\r\n/g, '\n').trim();
+  if (note.length > NOTE_MAX) return fail(res, 400, `Notes can be up to ${NOTE_MAX} characters.`);
+  await pool.query(
+    `INSERT INTO user_test_progress (user_id, test_id, note, note_updated_at) VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (user_id, test_id) DO UPDATE SET note = $3, note_updated_at = NOW()`,
+    [req.user.id, testId, note]);
+  await pool.query(`DELETE FROM user_test_progress WHERE user_id = $1 AND test_id = $2 AND NOT completed AND note = ''`, [req.user.id, testId]);
+  res.json({ testId, note, hasNote: note !== '', preview: note.slice(0, 140) });
+}));
 
 // ---------------------------------------------------------------- speaking: single-device lock
 const lockMsg = 'Your account is already running a speaking test on another device or browser. '

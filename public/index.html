@@ -35,12 +35,14 @@
   <section id="library" class="pt-12 scroll-mt-16">
     <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
       <div><h2 class="text-2xl font-bold">Free Test Library</h2>
-        <p class="text-slate-500 text-sm">Search by book number, title or skill — e.g. “cambridge 15 listening” or “vol 6”.</p></div>
+        <p class="text-slate-500 text-sm">Search by book number, title or skill — e.g. “cambridge 15 listening” or “vol 6”.</p>
+        <p class="text-xs text-slate-500 mt-1">🔒 Taking a test needs a free account and the <b>ieltsai.net Exam Companion</b> Chrome extension (we'll walk you through it).</p></div>
       <div id="resultCount" class="text-sm text-slate-500"></div>
     </div>
 
     <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-sm">
       <input id="q" type="search" class="inp" placeholder="🔎  Search tests…" autocomplete="off">
+      <div class="flex flex-wrap gap-2 items-center" id="statusPills" aria-label="Show"></div>
       <div class="flex flex-wrap gap-2 items-center" id="skillPills"></div>
       <div class="flex flex-wrap gap-2 items-center" id="modulePills"></div>
       <div class="flex flex-wrap gap-3 items-center">
