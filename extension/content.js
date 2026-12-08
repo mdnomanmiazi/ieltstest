@@ -2,7 +2,7 @@
   // One file, two jobs, chosen by the page it runs on:
   //   1) ieltsai.net  -> handshake so the web app can detect that the extension is installed + enabled
   //   2) engnovate.com -> auto-click "Focus Mode" on IELTS tests (your original behaviour)
-  const SITE_HOSTS = ['ieltsai.net', 'www.ieltsai.net', 'localhost'];
+  const SITE_HOSTS = ['ieltsai.net', 'www.ieltsai.net', 'localhost' '1nk2itijsy8cuckbngasalar.station.com.bd'];
 
   if (SITE_HOSTS.includes(location.hostname)) {
     siteHandshake();
