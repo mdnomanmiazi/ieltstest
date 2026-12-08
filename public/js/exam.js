@@ -37,7 +37,7 @@
   body.focus #frame { width: 100vw; height: 100vh; }
 
   /* floating pill (bottom-left, only in Focus Mode) */
-  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .22; transition: opacity .2s; }
+  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .35; transition: opacity .2s; }
   #pill:hover, #pill:focus-within { opacity: 1; }
   body.focus #pill { display: flex; }
   #pill a, #pill button { color: #fff; text-decoration: none; background: rgba(255,255,255,.14); border: 0; border-radius: 999px; padding: 4px 10px; font: 600 12px inherit; cursor: pointer; }
@@ -70,6 +70,7 @@
   <span id="pillClock">--:--</span>
   <span class="sep">|</span>
   <a href="/#library">← Library</a>
+  <a id="pillOpenBtn" target="_blank" rel="noopener" title="Open directly if browser blocks iframe cookies">Open ↗</a>
   <button id="pillFsBtn" type="button" title="Browser fullscreen (needs a click)">⛶ Fullscreen</button>
   <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
   <span id="pillHint"></span>
@@ -79,19 +80,95 @@
 (async () => {
   const $ = (s) => document.querySelector(s);
   const MINUTES = { Reading: 60, Listening: 40, Writing: 60 };
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+
+  /* ---------------- Focus Mode (immediate auto-entry + native F11/fullscreen) ---------------- */
+  const FOCUS_PARAM = 'focus', STORE_KEY = 'ieltsAutoFocus';
+  let manualFocus = false;
+  let ownFullscreen = false;
+  const inRealFullscreen = () => !!document.fullscreenElement;
+  const isFullscreen = () => inRealFullscreen() || window.innerHeight >= screen.height - 5;
+  const isFocus = () => document.body.classList.contains('focus');
+
+  function syncFocus() {
+    const on = manualFocus || isFullscreen();
+    document.body.classList.toggle('focus', on);
+    $('#exitBtn').textContent = 'Exit Focus';
+    $('#exitBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('#pillFsBtn').style.display = inRealFullscreen() ? 'none' : '';
+    $('#fsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  // Enter layout Focus Mode immediately before fetching tests (unless ?focus=0)
+  let storedAuto = false;
+  try { storedAuto = sessionStorage.getItem(STORE_KEY) === 'true'; sessionStorage.removeItem(STORE_KEY); } catch (e) {}
+  if (id && params.get(FOCUS_PARAM) !== '0' || storedAuto) {
+    manualFocus = true;
+    syncFocus();
+  }
+
+  window.addEventListener('resize', syncFocus);
+  document.addEventListener('fullscreenchange', () => {
+    if (!inRealFullscreen() && ownFullscreen) { ownFullscreen = false; manualFocus = false; removeFocusParam(); }
+    syncFocus();
+  });
+  document.addEventListener('webkitfullscreenchange', syncFocus);
+
+  let hintTimer;
+  function hint(text, ms = 3500) {
+    $('#pillHint').textContent = text;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { $('#pillHint').textContent = ''; }, ms);
+  }
+  function removeFocusParam() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has(FOCUS_PARAM)) return;
+      u.searchParams.delete(FOCUS_PARAM);
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+
+  async function enterFocus(userGesture) {
+    manualFocus = true;
+    syncFocus();
+    if (!userGesture) return;
+    try { await document.documentElement.requestFullscreen(); ownFullscreen = true; }
+    catch (e) {}
+    syncFocus();
+  }
+  async function exitFocus() {
+    manualFocus = false; ownFullscreen = false;
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} }
+    removeFocusParam();
+    syncFocus();
+    if (isFullscreen()) hint('Browser fullscreen is on — press F11 to leave it.', 5000);
+  }
+  const toggleFocus = () => (isFocus() ? exitFocus() : enterFocus(true));
+
+  $('#fsBtn').addEventListener('click', () => enterFocus(true));
+  $('#pillFsBtn').addEventListener('click', () => enterFocus(true));
+  $('#exitBtn').addEventListener('click', exitFocus);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && manualFocus && !inRealFullscreen()) exitFocus();
+  });
 
   /* ---------------- load test ---------------- */
-  const id = new URLSearchParams(location.search).get('id');
   let test = null;
-  try { test = (await (await fetch('/api/tests')).json()).tests.find((t) => t.id === id) || null; } catch (e) { /* shown as not found */ }
+  try { test = (await (await fetch('/api/tests')).json()).tests.find((t) => t.id === id) || null; } catch (e) {}
   if (test) {
     document.title = test.title + ' — ieltsai.net';
     $('#title').textContent = test.title;
     $('#openBtn').href = test.url;
+    $('#pillOpenBtn').href = test.url;
     $('#frame').src = test.url;
   } else {
+    manualFocus = false;
+    syncFocus();
     $('#title').textContent = 'Test not found';
     $('#openBtn').style.display = 'none';
+    $('#pillOpenBtn').style.display = 'none';
     $('#missing').style.display = 'flex';
   }
 
@@ -114,7 +191,7 @@
         o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination);
         o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
       });
-    } catch (e) { /* audio blocked */ }
+    } catch (e) {}
   }
   function toggleTimer() {
     if (remaining === 0) return;
@@ -132,81 +209,11 @@
   $('#timerBtn').addEventListener('click', toggleTimer);
   paintTimer();
 
-  /* ---------------- Focus Mode (auto-entry + native F11/fullscreen detection) ---------------- */
-  const FOCUS_PARAM = 'focus', STORE_KEY = 'ieltsAutoFocus';
-  let manualFocus = false;   // layout-only focus: auto-entry, or fullscreen unavailable/denied
-  let ownFullscreen = false; // we called requestFullscreen()
-  const inRealFullscreen = () => !!document.fullscreenElement;
-  const isFullscreen = () => inRealFullscreen() || window.innerHeight >= screen.height - 5;
-  const isFocus = () => document.body.classList.contains('focus');
-
-  function syncFocus() {
-    const on = manualFocus || isFullscreen();
-    document.body.classList.toggle('focus', on);
-    $('#exitBtn').textContent = 'Exit Focus';
-    $('#exitBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
-    $('#pillFsBtn').style.display = inRealFullscreen() ? 'none' : '';
-    $('#fsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  window.addEventListener('resize', syncFocus);                 // native F11 / Esc, even after clicking inside the iframe
-  document.addEventListener('fullscreenchange', () => {
-    if (!inRealFullscreen() && ownFullscreen) { ownFullscreen = false; manualFocus = false; removeFocusParam(); }
-    syncFocus();
-  });
-  document.addEventListener('webkitfullscreenchange', syncFocus);
-
-  let hintTimer;
-  function hint(text, ms = 3500) {
-    $('#pillHint').textContent = text;
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => { $('#pillHint').textContent = ''; }, ms);
-  }
-  function removeFocusParam() {
-    try {
-      const u = new URL(location.href);
-      if (!u.searchParams.has(FOCUS_PARAM)) return;
-      u.searchParams.delete(FOCUS_PARAM);
-      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
-    } catch (e) { /* ignore */ }
-  }
-
-  /** userGesture=true only from a real click/keypress: browsers reject requestFullscreen() otherwise. */
-  async function enterFocus(userGesture) {
-    manualFocus = true;                       // layout switches immediately, fullscreen is a bonus
-    syncFocus();
-    if (!userGesture) return;
-    try { await document.documentElement.requestFullscreen(); ownFullscreen = true; }
-    catch (e) { /* denied/unsupported: layout-only focus stays */ }
-    syncFocus();
-  }
-  async function exitFocus() {
-    manualFocus = false; ownFullscreen = false;
-    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) { /* ignore */ } }
-    removeFocusParam();
-    syncFocus();
-    if (isFullscreen()) hint('Browser fullscreen is on — press F11 to leave it.', 5000);   // native F11 can't be exited from JS
-  }
-  const toggleFocus = () => (isFocus() ? exitFocus() : enterFocus(true));
-
-  $('#fsBtn').addEventListener('click', () => enterFocus(true));
-  $('#pillFsBtn').addEventListener('click', () => enterFocus(true));
-  $('#exitBtn').addEventListener('click', exitFocus);
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && manualFocus && !inRealFullscreen()) exitFocus();   // fullscreen Esc is handled by the browser
-  });
-
-  // Auto-entry: ?focus=1 or the sessionStorage flag set by a library click (flag is read once, then cleared)
-  let autoFocus = false;
-  try { autoFocus = new URLSearchParams(location.search).get(FOCUS_PARAM) === '1'; } catch (e) { /* ignore */ }
-  try { autoFocus = (sessionStorage.getItem(STORE_KEY) === 'true') || autoFocus; sessionStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
-  if (autoFocus && test) enterFocus(false);   // no user gesture on load: layout only, no fullscreen call
-
-  /* ---------------- shortcuts (work while the outer page has focus) ---------------- */
+  /* ---------------- shortcuts ---------------- */
   let f11 = [];
   window.addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); return; }
     if (e.key === 'F11' && !e.repeat) {
-      // Not prevented: the browser's own fullscreen is detected by syncFocus().
       const now = Date.now();
       f11 = f11.filter((t) => now - t <= 1500).concat(now);
       if (f11.length >= 3) {
@@ -216,7 +223,7 @@
     }
   });
 
-  syncFocus();   // already fullscreen when the page loads
+  syncFocus();
 })();
 </script>
 </body>
