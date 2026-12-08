@@ -67,14 +67,11 @@ export async function initLibrary() {
     $('#more').textContent = `Show more (${list.length - f.shown} remaining)`;
   }
 
-  const markAutoFocus = (e) => {
-    const a = e.target.closest('a[href]');
-    if (a && (e.button === 0 || e.button === 1)) {
+  $('#grid').addEventListener('pointerdown', (e) => {
+    if (e.target.closest('a[href]')) {
       try { sessionStorage.setItem('ieltsAutoFocus', 'true'); } catch (err) { /* storage blocked */ }
     }
-  };
-  $('#grid').addEventListener('click', markAutoFocus);
-  $('#grid').addEventListener('auxclick', markAutoFocus);
+  });
 
   draw();
 }
