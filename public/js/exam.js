@@ -44,7 +44,7 @@
   }
 
   /* floating pill (stays visible until browser fullscreen is active, then fades out) */
-  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .92; transition: opacity .2s; }
+  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .95; transition: opacity .2s; }
   body.focus.is-fullscreen #pill { opacity: .25; }
   #pill:hover, #pill:focus-within { opacity: 1 !important; }
   body.focus #pill { display: flex; }
@@ -81,7 +81,7 @@
   <span class="sep">|</span>
   <a href="/#library">← Library</a>
   <button id="pillFsBtn" type="button" title="Trigger browser fullscreen">⛶ Fullscreen</button>
-  <button id="cropBtn" type="button" title="Toggle Engnovate top banner crop">Banner: Hidden</button>
+  <button id="cropBtn" type="button" title="Toggle top promo & header crop">Top Crop: On</button>
   <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
   <span id="pillHint"></span>
 </div>
@@ -162,15 +162,13 @@
   }
   const toggleFocus = () => (isFocus() ? exitFocus() : enterFocus(true));
 
-  // Auto-entry immediately on load so #bar never flashes while fetching /api/tests
-  let autoFocus = false;
-  try { autoFocus = params.get(FOCUS_PARAM) === '1'; } catch (e) { /* ignore */ }
+  // Auto-enter Focus Mode immediately whenever a test id is opened (unless ?focus=0)
+  let storedAuto = false;
   try {
-    autoFocus = (sessionStorage.getItem(STORE_KEY) === 'true') || autoFocus || (!!id && params.get(FOCUS_PARAM) !== '0');
+    storedAuto = sessionStorage.getItem(STORE_KEY) === 'true';
     sessionStorage.removeItem(STORE_KEY);
-  } catch (e) {
-    autoFocus = autoFocus || (!!id && params.get(FOCUS_PARAM) !== '0');
-  }
+  } catch (e) { /* ignore */ }
+  const autoFocus = storedAuto || params.get(FOCUS_PARAM) === '1' || (!!id && params.get(FOCUS_PARAM) !== '0');
   if (autoFocus) enterFocus(false);
 
   window.addEventListener('resize', syncFocus);
@@ -191,10 +189,10 @@
 
   $('#cropBtn').addEventListener('click', () => {
     const cropped = document.body.classList.toggle('crop-eng');
-    $('#cropBtn').textContent = cropped ? 'Banner: Hidden' : 'Banner: Shown';
+    $('#cropBtn').textContent = cropped ? 'Top Crop: On' : 'Top Crop: Off';
   });
 
-  // Auto-click Engnovate's Focus button if ever served same-origin (e.g., via reverse proxy)
+  // Auto-click Engnovate's Focus button if ever served same-origin
   $('#frame').addEventListener('load', () => {
     try {
       const doc = $('#frame').contentDocument || $('#frame').contentWindow.document;
@@ -202,7 +200,7 @@
       if (engBtn && !doc.querySelector('.ielts-reading-focus-mode')) {
         engBtn.click();
         document.body.classList.remove('crop-eng');
-        $('#cropBtn').textContent = 'Banner: Shown';
+        $('#cropBtn').textContent = 'Top Crop: Off';
       }
     } catch (e) { /* cross-origin iframe: CSS crop handles hiding the top banner */ }
   });
@@ -264,7 +262,7 @@
   $('#timerBtn').addEventListener('click', toggleTimer);
   paintTimer();
 
-  /* ---------------- shortcuts (work while the outer page has focus) ---------------- */
+  /* ---------------- shortcuts ---------------- */
   let f11 = [];
   window.addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'f') { e.preventDefault(); toggleFocus(); return; }
