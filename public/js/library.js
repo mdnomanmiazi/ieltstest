@@ -37,7 +37,7 @@ export async function initLibrary() {
   let timer;
   $('#q').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value.trim().toLowerCase(); f.shown = PAGE; draw(); }, 120); });
   $('#reset').addEventListener('click', () => { Object.assign(f, { q: '', skill: 'All', module: 'All', series: 'All', shown: PAGE }); $('#q').value = ''; $('#series').value = 'All'; draw(); });
-  $('#more').addEventListener('click', () => { f.shown += PAGE; draw(false); });
+  $('#more').addEventListener('click', () => { f.shown += PAGE; draw(); });
 
   function draw() {
     pills('#skillPills', skills, 'skill', (v) => count((t) => v === 'All' || t.skill === v));
@@ -66,11 +66,15 @@ export async function initLibrary() {
     $('#more').classList.toggle('hidden', list.length <= f.shown);
     $('#more').textContent = `Show more (${list.length - f.shown} remaining)`;
   }
-  $('#grid').addEventListener('click', (e) => {
+
+  const markAutoFocus = (e) => {
     const a = e.target.closest('a[href]');
-    if (a && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) {
+    if (a && (e.button === 0 || e.button === 1)) {
       try { sessionStorage.setItem('ieltsAutoFocus', 'true'); } catch (err) { /* storage blocked */ }
     }
-  });
+  };
+  $('#grid').addEventListener('click', markAutoFocus);
+  $('#grid').addEventListener('auxclick', markAutoFocus);
+
   draw();
 }
