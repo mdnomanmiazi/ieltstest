@@ -39,20 +39,30 @@
   body.focus #frameWrap { width: 100vw; height: 100vh; }
   body.focus #frame { width: 100vw; height: 100vh; }
 
-  /* floating pill (bottom-left, only in Focus Mode) */
-  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .22; transition: opacity .2s; }
-  #pill:hover, #pill:focus-within { opacity: 1; }
+  /* floating pill: draggable, collapsible, only in Focus Mode */
+  #pill { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 50; align-items: center; gap: 8px; padding: 5px 6px 5px 8px; border-radius: 999px; background: rgba(15,23,42,.92); color: #fff; font-size: 12px; opacity: .6; transition: opacity .2s; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: calc(100vw - 8px); }
+  #pill:hover, #pill:focus-within, body.dragging #pill { opacity: .92; }
   body.focus #pill { display: flex; }
   #pill a, #pill button { color: #fff; text-decoration: none; background: rgba(255,255,255,.14); border: 0; border-radius: 999px; padding: 4px 10px; font: 600 12px inherit; cursor: pointer; }
   #pill a:hover, #pill button:hover { background: rgba(255,255,255,.28); }
   #pill .sep { opacity: .4; }
   #pillClock { font: 700 12px ui-monospace, Menlo, monospace; }
+  #pillGrip { font-size: 14px; letter-spacing: -3px; line-height: 1; opacity: .7; padding: 0 5px 0 2px; cursor: grab; }
+  #pillFull { display: flex; align-items: center; gap: 8px; max-width: 800px; overflow: hidden; white-space: nowrap; transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease; }
+  #pill.min #pillFull { max-width: 0; opacity: 0; margin-left: -8px; pointer-events: none; visibility: hidden; transition: max-width .25s ease, opacity .15s ease, margin-left .25s ease, visibility 0s .25s; }
+  #pillMin, #pillMax { padding: 4px 9px !important; font-weight: 800 !important; }
+  #pill .only-min { display: none; }
+  #pill.min .only-min { display: inline-flex; }
+  #pillHint:empty { display: none; }
+  body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; }
+  body.dragging #frame, body.pressing #frame { pointer-events: none; }
 
   #doneBtn.on { background: #16a34a; border-color: #16a34a; color: #fff; }
   #noteDot { display: none; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; margin-left: 6px; }
   #noteDot.on { display: inline-block; }
   #pill .on { background: #16a34a; }
   @media (max-width: 860px) { #credit, #meta { display: none; } }
+  @media (max-width: 560px) { #pillFull { max-width: calc(100vw - 150px); overflow-x: auto; } }
   @media (max-width: 760px) { #notesBtn .lbl, #doneBtn .lbl { display: none; } }
   @media (max-width: 560px) { #openBtn { display: none; } #fsBtn span { display: none; } }
 </style>
@@ -77,13 +87,18 @@
 </div>
 
 <div id="pill" role="toolbar" aria-label="Focus mode controls">
+  <span id="pillGrip" title="Drag to move (double-click to reset position)" aria-hidden="true">⋮⋮</span>
   <span id="pillClock">--:--</span>
-  <span class="sep">|</span>
-  <a href="/#library">← Library</a>
-  <button id="pillNotes" type="button" title="Notes">📝</button>
-  <button id="pillDone" type="button" aria-pressed="false" title="Mark complete">✓</button>
-  <button id="pillFsBtn" type="button" title="Browser fullscreen (needs a click)">⛶ Fullscreen</button>
-  <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
+  <div id="pillFull">
+    <span class="sep">|</span>
+    <a href="/#library">← Library</a>
+    <button id="pillNotes" type="button" title="Notes">📝</button>
+    <button id="pillDone" type="button" aria-pressed="false" title="Mark complete">✓</button>
+    <button id="pillFsBtn" type="button" title="Browser fullscreen (needs a click)">⛶ Fullscreen</button>
+    <button id="exitBtn" type="button" aria-pressed="true">Exit Focus</button>
+    <button id="pillMin" type="button" title="Minimize toolbar" aria-label="Minimize toolbar" aria-expanded="true">−</button>
+  </div>
+  <button id="pillMax" class="only-min" type="button" title="Expand toolbar" aria-label="Expand toolbar" aria-expanded="false">+</button>
   <span id="pillHint"></span>
 </div>
 
@@ -248,6 +263,86 @@ import { loadProgress, isComplete, hasNote, toggleComplete, openNotesModal, onPr
   try { autoFocus = new URLSearchParams(location.search).get(FOCUS_PARAM) === '1'; } catch (e) { /* ignore */ }
   try { autoFocus = (sessionStorage.getItem(STORE_KEY) === 'true') || autoFocus; sessionStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
   if (autoFocus && test) enterFocus(false);   // no user gesture on load: layout only, no fullscreen call
+
+  /* ---------------- draggable + collapsible pill ---------------- */
+  const pill = $('#pill');
+  const POS_KEY = 'ia_pill_pos', MIN_KEY = 'ia_pill_min', DRAG_PX = 4;
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* storage blocked */ } };
+
+  let pos = null;                                   // {x, y} chosen by the student; null = default bottom-left
+  try {
+    const p = JSON.parse(lsGet(POS_KEY));
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) pos = p;
+  } catch (e) { /* ignore corrupt value */ }
+
+  /** Places the pill and keeps it fully inside the viewport. Returns the clamped position. */
+  function placePill() {
+    if (!pill.offsetWidth) return null;             // hidden (not in Focus Mode)
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    const w = pill.offsetWidth, h = pill.offsetHeight;
+    const wantX = pos ? pos.x : 10, wantY = pos ? pos.y : vh - h - 10;
+    const x = Math.min(Math.max(0, wantX), Math.max(0, vw - w));
+    const y = Math.min(Math.max(0, wantY), Math.max(0, vh - h));
+    pill.style.left = x + 'px'; pill.style.top = y + 'px'; pill.style.bottom = 'auto';
+    return { x, y };
+  }
+  window.addEventListener('resize', placePill);
+  if ('ResizeObserver' in window) new ResizeObserver(placePill).observe(pill);   // size changes: shown, collapsed/expanded, hint text
+
+  function setMin(min, persist = true) {
+    pill.classList.toggle('min', min);
+    $('#pillMin').setAttribute('aria-expanded', String(!min));
+    $('#pillMax').setAttribute('aria-expanded', String(!min));
+    if (persist) lsSet(MIN_KEY, min ? '1' : '0');
+    placePill();
+  }
+  $('#pillMin').addEventListener('click', () => setMin(true));
+  $('#pillMax').addEventListener('click', () => setMin(false));
+  setMin(lsGet(MIN_KEY) === '1', false);
+
+  // Drag with Pointer Events (mouse + touch). Anything on the pill can start a drag; a normal click still works
+  // because dragging only begins after the pointer moves more than DRAG_PX. Move/up are listened for on window
+  // (registered on pointerdown) so a fast flick that leaves the pill is not lost.
+  let drag = null, suppressClick = false;
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) <= DRAG_PX) return;
+      drag.moved = true;
+      document.body.classList.add('dragging');
+      try { pill.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+    pos = { x: drag.ox + dx, y: drag.oy + dy };
+    placePill();
+  }
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+    document.body.classList.remove('dragging', 'pressing');   // restores #frame pointer events
+    try { pill.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (!d.moved) return;
+    pos = placePill() || pos;                       // store the clamped position
+    lsSet(POS_KEY, JSON.stringify(pos));
+    suppressClick = true;                           // the click that follows a drag must not press a button
+    setTimeout(() => { suppressClick = false; }, 0);
+  }
+  pill.addEventListener('pointerdown', (e) => {
+    if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = pill.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+    document.body.classList.add('pressing');        // the iframe must not swallow the pointer once it leaves the pill
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+  });
+  pill.addEventListener('click', (e) => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+  $('#pillGrip').addEventListener('dblclick', () => { pos = null; lsDel(POS_KEY); placePill(); });   // reset to bottom-left
 
   /* ---------------- shortcuts (work while the outer page has focus) ---------------- */
   let f11 = [];
